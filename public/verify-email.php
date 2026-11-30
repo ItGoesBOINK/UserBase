@@ -22,10 +22,10 @@ $token = $_GET['token'] ?? '';
 
         if (!token) {
             alert("No Token!");
-            status.textContext = 'Verification link is missing its token';
+            status.textContent = 'Verification link is missing its token';
         } else {
             //alert("Calling /api/verify with: " + token);
-            fetch('/api/verify',
+            fetch('/verify',
             {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
@@ -34,14 +34,14 @@ $token = $_GET['token'] ?? '';
             .then(response => response.json())
             .then(data => {
                 if (data.error) {
-                    status.textContext = data.error.message || 'Verification Failed';
+                    status.textContent = data.error.message || 'Verification Failed';
                 } else {
-                    status.textContext = 'Your E-Mail Address has been Verified';
+                    status.textContent = 'Your E-Mail Address has been Verified';
                 }
                 //alert("Fetch Complete!");
             })
             .catch(error => {
-                status.textContext = 'Unable to contact the verification service';
+                status.textContent = 'Unable to contact the verification service';
                 console.error(error);
                 alert("ERROR: " + error);
             });

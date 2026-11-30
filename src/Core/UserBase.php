@@ -32,6 +32,7 @@ use UserBase\Security\RateLimit\RateLimitManager;
 use UserBase\Security\RateLimit\RateLimitSubjectType;
 use UserBase\Security\RateLimit\ClientIPResolver;
 use UserBase\Security\RateLimit\AccountIdentifierResolver;
+use UserBase\Security\RateLimit\EmailIdentifierResolver;
 
 use UserBase\Http\ExceptionHandler;
 use UserBase\Http\CorsHandler;
@@ -190,6 +191,11 @@ class UserBase
         $this->rateLimitManager->RegisterResolver(
             RateLimitSubjectType::AccountIdentifier->name,
             new AccountIdentifierResolver()
+        );
+
+        $this->rateLimitManager->RegisterResolver(
+            RateLimitSubjectType::EmailIdentifier->name,
+            new EmailIdentifierResolver()
         );
     }
 

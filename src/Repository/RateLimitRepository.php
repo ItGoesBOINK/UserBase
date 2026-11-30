@@ -16,6 +16,28 @@ final class RateLimitRepository
         private readonly PDO $connection
     ) {}
 
+
+    public function BeginTransaction(): void {
+        if (!$this->connection->beginTransaction()) {
+            throw new RuntimeException('Unable to begin Rate-Limit transaction');
+        }
+    }
+
+    public function Commit(): void {
+        if (!$this->connection->commit()) {
+            throw new RuntimeException('Unable to commit Rate-Limit transaction');
+        }
+    }
+
+    public function RollBack(): void {
+        if (!$this->connection->rollBack()) {
+            throw new RuntimeException('Unable to roll-back Rate-Limit transaction');
+        }
+    }
+
+    public function InTransaction(): bool { return $this->connection->inTransaction(); }
+
+
     /**
      * Creates a unique name for a database lock
      */

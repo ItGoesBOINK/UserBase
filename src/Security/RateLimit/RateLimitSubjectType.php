@@ -8,6 +8,7 @@ enum RateLimitSubjectType
 {
     case ClientIP;
     case AccountIdentifier;
+    case EmailIdentifier;
 }
 
 ?>

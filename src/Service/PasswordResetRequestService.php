@@ -7,7 +7,9 @@ namespace UserBase\Service;
 use PDO;
 use Throwable;
 use DomainException;
+use RuntimeException;
 use UserBase\Exception\EmailDeliveryException;
+use UserBase\Exception\InvalidEmailException;
 use UserBase\Time\IClock;
 use UserBase\Config\Configuration;
 use UserBase\Validation\InputValidator;
@@ -31,7 +33,7 @@ final class PasswordResetRequestService
         $email = trim($email);
 
         if (!InputValidator::IsValidEmail($email))
-        { throw new DomainException('Invalid E-Mail Address'); }
+        { throw new InvalidEmailException('Invalid E-Mail Address'); }
 
         $emailNormalized = InputValidator::NormalizeEmail($email);
         $user = $this->users->FindByEmailNormalized($emailNormalized);
@@ -45,7 +47,7 @@ final class PasswordResetRequestService
         $lifetime = $this->config->passwordResetEmailConfig->tokenLifetime;
 
         if ($lifetime === null || $lifetime <= 0)
-        { throw new DomainException('Password reset token lifetime is not configured'); }
+        { throw new RuntimeException('Password reset token lifetime is not configured'); }
 
         $expiresAt = $now->modify("+{$lifetime} seconds");
         $rawToken = TokenUtility::NewToken();

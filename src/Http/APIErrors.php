@@ -14,6 +14,9 @@ final class APIErrors
 
     public const string CODE__RATE_LIMITED = 'RATE_LIMIT_EXCEEDED';
     public const string DESC__RATE_LIMITED = 'Too many requests were made to the service';
+
+    public const string CODE__SERVICE_UNAVAILABLE = 'SERVICE_UNAVAILABLE';
+    public const string DESC__SERVICE_UNAVAILABLE = 'Service Unavailable';
 }
 
 ?>

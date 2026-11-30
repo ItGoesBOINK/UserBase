@@ -23,16 +23,21 @@ use UserBase\Controller\LoginController;
 use UserBase\Controller\LogOutController;
 use UserBase\Controller\RegistrationController;
 use UserBase\Controller\EmailVerificationController;
+use UserBase\Controller\PasswordResetRequestController;
+use UserBase\Controller\PasswordResetController;
 
 use UserBase\Service\LoginService;
 use UserBase\Service\SessionService;
 use UserBase\Service\RegistrationService;
 use UserBase\Service\EmailVerificationService;
 use UserBase\Service\CSRFTokenService;
+use UserBase\Service\PasswordResetRequestService;
+use UserBase\Service\PasswordResetService;
 
 use UserBase\Repository\UserRepository;
 use UserBase\Repository\AuthSessionRepository;
 use UserBase\Repository\EmailVerificationTokenRepository;
+use UserBase\Repository\PasswordResetRepository;
 
 use UserBase\Security\Cookies\SessionCookie;
 use UserBase\Security\Authentication\SessionCredentialResolver;
@@ -48,15 +53,20 @@ class DefaultRouteModule extends RouteModule
     protected readonly LogOutController $ctrlLogout;
     protected readonly RegistrationController $ctrlRegistration;
     protected readonly EmailVerificationController $ctrlVerification;
+    protected readonly PasswordResetRequestController $ctrlPasswordResetRequest;
+    protected readonly PasswordResetController $ctrlPasswordResetComplete;
 
     // Services
     protected readonly LoginService $serviceLogin;
     protected readonly RegistrationService $serviceRegistration;
     protected readonly EmailVerificationService $serviceEmailVerification;
+    protected readonly PasswordResetRequestService $passwordResetRequestService;
+    protected readonly PasswordResetService $passwordResetCompleteService;
 
     // Repositories
     protected readonly UserRepository $userRepo;
     protected readonly EmailVerificationTokenRepository $verificationTokenRepo;
+    protected readonly PasswordResetRepository $passwordResetRepo;
 
     // E-Mail
     protected readonly PHPMailerEmailSender $emailSender;
@@ -99,6 +109,7 @@ class DefaultRouteModule extends RouteModule
 
         $rateLimit_clientIP = RateLimitSubjectType::ClientIP->name;
         $rateLimit_accountID = RateLimitSubjectType::AccountIdentifier->name;
+        $rateLimit_emailID = RateLimitSubjectType::EmailIdentifier->name;
 
         $get = 'GET';
         $post = 'POST';
@@ -110,6 +121,8 @@ class DefaultRouteModule extends RouteModule
         $p_logout   = $api . 'logout';
         $p_register = $api . 'register';
         $p_verify   = $api . 'verify';
+        $p_passwordResetRequest  = $api . 'password-reset/request';
+        $p_passwordResetComplete = $api . 'password-reset/complete';
 
         $t_min5 = 300;
         $t_hr1 = 3600;
@@ -193,6 +206,33 @@ class DefaultRouteModule extends RouteModule
         );
 
 
+        // Password Reset Rate-Limit Policies
+        $policyKey_passwordResetRequestIP = 'password-reset:request:ip';
+        $policyKey_passwordResetRequestAccount = 'password-reset:request:account';
+        $policies_passwordResetRequest = [
+            $policyKey_passwordResetRequestIP,
+            $policyKey_passwordResetRequestAccount
+        ];
+
+        $policyKey_passwordResetCompleteIP = 'password-reset:complete:ip';
+        $policies_passwordResetComplete = [$policyKey_passwordResetCompleteIP];
+
+        $rateLimitManager->AddPolicy(
+            $policyKey_passwordResetRequestIP, 10, 900,
+            $rateLimit_clientIP
+        );
+
+        $rateLimitManager->AddPolicy(
+            $policyKey_passwordResetRequestAccount, 3, $t_hr1,
+            $rateLimit_emailID
+        );
+
+        $rateLimitManager->AddPolicy(
+            $policyKey_passwordResetCompleteIP, 20, 900,
+            $rateLimit_clientIP
+        );
+
+
 
         // Init E-Mail Sender
         $this->emailSender = new PHPMailerEmailSender($config);
@@ -202,6 +242,9 @@ class DefaultRouteModule extends RouteModule
 
         // Init E-Mail Verification Token Repository
         $this->verificationTokenRepo = new EmailVerificationTokenRepository($connection);
+
+        // Init Password Reset Repository
+        $this->passwordResetRepo = new PasswordResetRepository($connection);
 
 
         // Init Services
@@ -219,6 +262,22 @@ class DefaultRouteModule extends RouteModule
             $this->serviceEmailVerification,
             $this->emailSender,
             $config
+        );
+
+        $this->passwordResetRequestService = new PasswordResetRequestService(
+            $config, $connection,
+            $this->userRepo,
+            $this->passwordResetRepo,
+            $clock,
+            $this->emailSender
+        );
+
+        $this->passwordResetCompleteService = new PasswordResetService(
+            $connection,
+            $this->userRepo,
+            $this->passwordResetRepo,
+            $sessionService,
+            $clock
         );
 
 
@@ -258,15 +317,41 @@ class DefaultRouteModule extends RouteModule
             new EmailVerificationController
                 ($this->serviceEmailVerification);
 
+        $this->ctrlPasswordResetRequest =
+            new PasswordResetRequestController($this->passwordResetRequestService);
+
+        $this->ctrlPasswordResetComplete =
+            new PasswordResetController($this->passwordResetCompleteService);
+
 
         // Construct Route Descriptors
         $this->descriptors = [
             new RouteDescriptor($get,  $p_health,   $pub, $this->ctrlHealth,       false, []),
             new RouteDescriptor($get,  $p_id,       $req, $this->ctrlID,           false, []),
+
             new RouteDescriptor($post, $p_login,    $pub, $this->ctrlLogin,        false, $policies_login),
             new RouteDescriptor($post, $p_logout,   $pub, $this->ctrlLogout,       true,  []),
+
             new RouteDescriptor($post, $p_register, $pub, $this->ctrlRegistration, false, $policies_registration),
             new RouteDescriptor($post, $p_verify,   $pub, $this->ctrlVerification, false, $policies_verification),
+
+            new RouteDescriptor(
+                $post,
+                $p_passwordResetRequest,
+                $pub,
+                $this->ctrlPasswordResetRequest,
+                false,
+                $policies_passwordResetRequest
+            ),
+
+            new RouteDescriptor(
+                $post,
+                $p_passwordResetComplete,
+                $pub,
+                $this->ctrlPasswordResetComplete,
+                false,
+                $policies_passwordResetComplete
+            ),
         ];
     }
 

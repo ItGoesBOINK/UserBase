@@ -106,7 +106,7 @@ final class PHPMailerEmailSender implements IEmailSender {
             $mail->Send();
         } catch (\PHPMailer\PHPMailer\Exception $e) {
             throw new EmailDeliveryException(
-                'Failed to send password reset email',
+                'Failed to send password reset E-Mail',
                 0, $e
             );
         }

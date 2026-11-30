@@ -106,6 +106,13 @@ final class RateLimitService
             }
         );
 
+        if ($this->rateLimitRepo->InTransaction())
+        {
+            throw new RuntimeException('Rate-Limit Service cannot run inside an existing transaction');
+        }
+
+        $transactionStarted = false;
+        $rollbackErr = null;
         $acquiredLocks = [];
         $opErr = null;
 
@@ -131,9 +138,14 @@ final class RateLimitService
                 ];
             }
 
+            $this->rateLimitRepo->BeginTransaction();
+            $transactionStarted = true;
+
             $now = $this->clock->Now();
             $decisions = [];
+            $allAllowed = true;
 
+            // Phase 1: Evaluate every policy
             foreach ($preparedAttempts as $key => $attempt)
             {
                 $policy = $attempt['policy'];
@@ -147,9 +159,7 @@ final class RateLimitService
                     $windowStart
                 );
 
-                // Check if the limit has already been reached
                 if ($attemptCount >= $policy->maxAttempts) {
-
                     $oldestAttempt = $this->rateLimitRepo->FindOldestSince(
                         $policy->key,
                         $subjectHash,
@@ -166,25 +176,51 @@ final class RateLimitService
                         false, 0, $retryAt
                     );
 
+                    $allAllowed = false;
                     continue;
                 }
 
-                // This policy has capacity, so record the attempt
-                $this->rateLimitRepo->CreateEvent(
-                    $policy->key,
-                    $subjectHash,
-                    $now
-                );
-
                 $remainingAttempts = $policy->maxAttempts - $attemptCount - 1;
 
-                $decisions[$policy->key] = new RateLimitDecision(true, $remainingAttempts);
+                $decisions[$policy->key] = new RateLimitDecision(
+                    true,
+                    $remainingAttempts
+                );
             }
 
-            //return $decisions;
+            // Phase 2: Record events only if every policy allows
+            if ($allAllowed)
+            {
+                foreach ($preparedAttempts as $key => $attempt)
+                {
+                    $policy = $attempt['policy'];
+                    $subjectHash = $attempt['subjectHash'];
+
+                    $this->rateLimitRepo->CreateEvent(
+                        $policy->key,
+                        $subjectHash,
+                        $now
+                    );
+                }
+            }
+
+            $this->rateLimitRepo->Commit();
+            $transactionStarted = false;
 
         } catch (Throwable $err) {
             $opErr = $err;
+
+            // Roll back only a transaction owned by this operation
+            if ($transactionStarted) {
+                try {
+                    if ($this->rateLimitRepo->InTransaction()) {
+                        $this->rateLimitRepo->RollBack();
+                    }
+                    $transactionStarted = false;
+                } catch (Throwable $e) {
+                    $rollbackErr = $e;
+                }
+            }
         }
 
         // Release every acquired lock, even if one release fails
@@ -200,6 +236,13 @@ final class RateLimitService
             } catch (Throwable $err) {
                 $releaseErr ??= $err;
             }
+        }
+
+        if ($rollbackErr !== null) {
+            throw new RateLimitUnavailableException(
+                'Unable to roll back Rate-Limit transaction',
+                0, $rollbackErr
+            );
         }
 
         // Preserve the original operation failure if one occurred

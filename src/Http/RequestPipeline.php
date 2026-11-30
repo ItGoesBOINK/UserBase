@@ -6,6 +6,7 @@ namespace UserBase\Http;
 
 use RuntimeException;
 use DateTimeImmutable;
+use UserBase\Exception\RateLimitUnavailableException;
 use UserBase\Time\IClock;
 use UserBase\Service\CSRFTokenService;
 use UserBase\Service\RateLimitService;
@@ -131,7 +132,15 @@ final class RequestPipeline
         // No usable subjects means there is nothing to evaluate
         if ($attempts === []) { return; }
 
-        $decisions = $this->rateLimitService->AttemptMultiple($attempts);
+        try {
+            $decisions = $this->rateLimitService->AttemptMultiple($attempts);
+        } catch (RateLimitUnavailableException $e) {
+            JsonResponse::Error(
+                APIErrors::CODE__SERVICE_UNAVAILABLE,
+                APIErrors::DESC__SERVICE_UNAVAILABLE,
+                503
+            );
+        }
 
         $rateLimited = false;
         $retryAfter = 1;
