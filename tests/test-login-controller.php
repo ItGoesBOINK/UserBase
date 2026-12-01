@@ -78,6 +78,7 @@ $users = new UserRepository($pdo);
 $clock = new SystemClock();
 
 $unverifiedUserID = null;
+$userID = null;
 $jsonHeaders = [
    'Content-Type: application/json',
    'Accept: application/json'
@@ -335,23 +336,21 @@ try {
 
 } finally {
 
-    if ($userID !== null)
-    {
-        // Remove Sessions before removing their owning user
+    // Remove Sessions before removing their owning user
+    if ($userID !== null) {
+        $sql = $pdo->prepare(
+            'DELETE FROM auth_sessions WHERE user_id = :user_id'
+        );
+        $sql->execute(['user_id' => $userID]);
+        RemoveTestUser($pdo, $userID);
+    }
+
+    if ($unverifiedUserID !== null) {
         $sql = $pdo->prepare(
             'DELETE FROM auth_sessions WHERE user_id = :user_id'
         );
         $sql->execute(['user_id' => $unverifiedUserID]);
-
-        if ($unverifiedUserID !== null) {
-            $sql = $pdo->prepare(
-                'DELETE FROM auth_sessions WHERE user_id = :user_id'
-            );
-            $sql->execute(['user_id' => $unverifiedUserID]);
-            RemoveTestUser($pdo, $unverifiedUserID);
-        }
-
-        RemoveTestUser($pdo, $userID);
+        RemoveTestUser($pdo, $unverifiedUserID);
     }
 
 }

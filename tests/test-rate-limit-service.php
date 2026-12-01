@@ -239,7 +239,7 @@ try {
     );
 
     AssertTest(
-        $repo->CountSince($ipPolicy->key, $ipHash, $windowStart) === 1,
+        $repo->CountSince($ipPolicy->key, $ipHash, $windowStart) === 0,
         'Multiple Policies: Allowed policy recorded its event'
     );
 

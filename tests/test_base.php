@@ -107,6 +107,68 @@ function HasCookieHeader(array $headers): bool {
 }
 
 
+/**
+ * Send an HTTP request to the running application.
+ *
+ * @return array{status: int, body: array, headers: array}
+ */
+$HTTP = function (
+    string $method,
+    string $path,
+    ?string $jsonBody = null,
+    array $headers = []
+): array {
+
+    $fullPath = 'http://userbase/' . ltrim($path, '/');
+
+    //echo "Request: [{$method}] => [{$fullPath}]";
+
+    $context = stream_context_create([
+        'http' => [
+            'method' => $method,
+            'ignore_errors' => true,
+            'header' => implode("\r\n", $headers),
+            'content' => $jsonBody ?? ''
+        ]
+    ]);
+
+    $body = file_get_contents(
+        $fullPath,
+        false,
+        $context
+    );
+
+    $responseHeaders = $http_response_header ?? [];
+
+    if ($body === false) {
+        $msg = 'HTTP Request Failed: ' . $method . ' ' . $path;
+        throw new RuntimeException($msg);
+    }
+
+    preg_match(
+        '/\b(\d{3})\b/',
+        $responseHeaders[0] ?? '',
+        $matches
+    );
+
+    $status = (int) ($matches[1] ?? 0);
+
+    //var_dump($body);
+    $bodyJson = json_decode(
+        $body,
+        true,
+        512,
+        JSON_THROW_ON_ERROR
+    );
+
+    return [
+        'status' => $status,
+        'body' => $bodyJson,
+        'headers' => $responseHeaders
+    ];
+};
+
+
 $database = new DatabaseProxy($config);
 $pdo = $database->GetConnection();
 

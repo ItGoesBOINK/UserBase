@@ -10,6 +10,8 @@ use UserBase\Service\PasswordResetRequestService;
 
 final class PasswordResetRequestController extends ControllerBase
 {
+    public const string SUCCESS_MESSAGE = 'If an account exists for that E-Mail Address, an E-Mail will be sent with a link to reset your password';
+
     public function __construct(
         private readonly PasswordResetRequestService $requestService
     ) {}
@@ -41,7 +43,7 @@ final class PasswordResetRequestController extends ControllerBase
         }
 
         $this->Success([
-            'message' => 'If an account exists for that E-Mail Address, an E-Mail will be sent with a link to reset your password'
+            'message' => self::SUCCESS_MESSAGE
         ]);
     }
 

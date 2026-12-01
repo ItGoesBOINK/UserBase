@@ -10,6 +10,9 @@ use UserBase\Service\PasswordResetService;
 
 final class PasswordResetController extends ControllerBase
 {
+
+    public const string SUCCESS_MESSAGE = 'Password reset successful.  Please log-in with your new password.';
+
     public function __construct(
         private readonly PasswordResetService $resetService
     ) {}
@@ -45,7 +48,7 @@ final class PasswordResetController extends ControllerBase
         }
 
         $this->Success([
-            'message' => 'Password reset successful.  Please log-in with your new password.'
+            'message' => self::SUCCESS_MESSAGE
         ]);
     }
 
